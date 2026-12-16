@@ -1,0 +1,119 @@
+{
+  "appName": {
+    "message": "Vidget – Video Downloader"
+  },
+  "appDesc": {
+    "message": "Finds the videos playing on a page and saves them: files, HLS and DASH streams, and live recordings."
+  },
+  "settings": {
+    "message": "Settings"
+  },
+  "defaultFormat": {
+    "message": "Format for streams"
+  },
+  "minSize": {
+    "message": "Hide files smaller than (KB)"
+  },
+  "askWhere": {
+    "message": "Ask where to save each file"
+  },
+  "downloads": {
+    "message": "Downloads"
+  },
+  "clearFinished": {
+    "message": "Clear finished"
+  },
+  "emptyTitle": {
+    "message": "No videos found yet"
+  },
+  "emptyHint": {
+    "message": "Start playing the video, then look here again. If it was already playing, reload the page."
+  },
+  "reading": {
+    "message": "Reading stream…"
+  },
+  "protected": {
+    "message": "Copy-protected (DRM), can’t be saved"
+  },
+  "live": {
+    "message": "Live"
+  },
+  "quality": {
+    "message": "Quality"
+  },
+  "defaultQuality": {
+    "message": "Default quality"
+  },
+  "audioTrack": {
+    "message": "Audio track"
+  },
+  "format": {
+    "message": "Format"
+  },
+  "original": {
+    "message": "Original"
+  },
+  "download": {
+    "message": "Download"
+  },
+  "record": {
+    "message": "Record"
+  },
+  "cancel": {
+    "message": "Cancel"
+  },
+  "stopSave": {
+    "message": "Stop and save"
+  },
+  "show": {
+    "message": "Show in folder"
+  },
+  "retry": {
+    "message": "Try again"
+  },
+  "starting": {
+    "message": "Starting…"
+  },
+  "recording": {
+    "message": "Recording"
+  },
+  "converting": {
+    "message": "Building file, $1"
+  },
+  "saving": {
+    "message": "Saving…"
+  },
+  "done": {
+    "message": "Saved"
+  },
+  "canceled": {
+    "message": "Canceled"
+  },
+  "noteSkipped": {
+    "message": "inserted clips left out"
+  },
+  "errInterrupted": {
+    "message": "Interrupted. Try again."
+  },
+  "errEmpty": {
+    "message": "The stream had no video data."
+  },
+  "errNoAudio": {
+    "message": "This video has no sound to save."
+  },
+  "errCodec": {
+    "message": "Chrome can’t convert this video to that format. Try MKV or MP4."
+  },
+  "errRefused": {
+    "message": "The site refused the request. Reload the page, play the video and try again."
+  },
+  "errSpace": {
+    "message": "Not enough disk space."
+  },
+  "errNetwork": {
+    "message": "Connection problem. Try again."
+  },
+  "errOther": {
+    "message": "Something went wrong: $1"
+  }
+}

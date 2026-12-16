@@ -1,0 +1,141 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#f5f4fa, #1b1830);
+  --card: light-dark(#ffffff, #272341);
+  --line: light-dark(#dcd9e8, #3d3860);
+  --ink: light-dark(#1b1830, #f1effa);
+  --soft: light-dark(#625d7c, #aea8cc);
+  --amber: #f2b632;
+  --on-amber: #1b1830;
+  --good: light-dark(#1c7a4d, #6fd6a2);
+  --bad: light-dark(#b3273a, #ff9aa6);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  width: 400px;
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 13px/1.4 system-ui, "Microsoft JhengHei UI", sans-serif;
+}
+
+header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--ground);
+  border-bottom: 1px solid var(--line);
+}
+h1 { flex: 1; margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+h2 { margin: 0; font-size: 13px; font-weight: 600; }
+
+main { padding: 12px 14px 14px; }
+
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
+.quiet {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--soft);
+}
+.quiet:hover { background: var(--line); color: var(--ink); }
+
+select, input[type="number"] {
+  min-width: 0;
+  height: 30px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--ground);
+}
+
+#settings {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--line);
+  background: var(--card);
+}
+#settings label { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+#settings input[type="number"] { width: 90px; }
+#settings input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--amber); }
+
+#found { display: grid; gap: 10px; }
+
+.item {
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.about { display: flex; gap: 10px; }
+.thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 88px;
+  height: 50px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--line);
+  color: var(--soft);
+  font-size: 11px;
+  font-weight: 600;
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+.words { min-width: 0; flex: 1; }
+.title {
+  display: -webkit-box;
+  overflow: hidden;
+  margin: 0;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.meta { margin: 2px 0 0; color: var(--soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.live { color: var(--bad); font-weight: 600; }
+
+.choices { display: flex; gap: 6px; margin-top: 10px; }
+.choices select { flex: 1; }
+.choices select[name="format"] { flex: 0 0 92px; }
+.go {
+  flex: none;
+  margin-left: auto;
+  height: 30px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--amber);
+  color: var(--on-amber);
+  font-weight: 600;
+}
+.go:hover { filter: brightness(1.07); }
+.go:disabled { opacity: 0.5; cursor: default; }
+
+.empty { padding: 26px 12px; text-align: center; color: var(--soft); }
+.empty strong { display: block; margin-bottom: 4px; color: var(--ink); font-size: 14px; }
+
+#jobs { margin-top: 16px; }
+.section-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px; }
+#job-list { margin: 0; padding: 0; list-style: none; }
+#job-list li { padding: 8px 0; border-top: 1px solid var(--line); }
+.job-row { display: flex; align-items: center; gap: 4px; }
+.job-row .title { flex: 1; min-width: 0; -webkit-line-clamp: 1; font-weight: 500; }
+.job-row button { flex: none; }
+progress { display: block; width: 100%; height: 5px; margin: 5px 0 3px; border: 0; border-radius: 3px; overflow: hidden; background: var(--line); appearance: none; }
+progress::-webkit-progress-bar { background: var(--line); }
+progress::-webkit-progress-value { background: var(--amber); }
+li[data-status="done"] .meta { color: var(--good); }
+li[data-status="error"] .meta { color: var(--bad); }

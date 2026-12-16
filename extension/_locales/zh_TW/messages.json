@@ -1,0 +1,119 @@
+{
+  "appName": {
+    "message": "Vidget – 影片下載工具"
+  },
+  "appDesc": {
+    "message": "找出網頁上播放的影片並儲存,支援一般檔案、HLS 與 DASH 串流,以及直播錄製。"
+  },
+  "settings": {
+    "message": "設定"
+  },
+  "defaultFormat": {
+    "message": "串流預設格式"
+  },
+  "minSize": {
+    "message": "隱藏小於此大小的檔案 (KB)"
+  },
+  "askWhere": {
+    "message": "每次詢問儲存位置"
+  },
+  "downloads": {
+    "message": "下載項目"
+  },
+  "clearFinished": {
+    "message": "清除已完成"
+  },
+  "emptyTitle": {
+    "message": "尚未找到影片"
+  },
+  "emptyHint": {
+    "message": "請先播放影片再回來查看。若影片早已開始播放,請重新整理頁面。"
+  },
+  "reading": {
+    "message": "正在讀取串流…"
+  },
+  "protected": {
+    "message": "受版權保護 (DRM),無法儲存"
+  },
+  "live": {
+    "message": "直播"
+  },
+  "quality": {
+    "message": "畫質"
+  },
+  "defaultQuality": {
+    "message": "預設畫質"
+  },
+  "audioTrack": {
+    "message": "音軌"
+  },
+  "format": {
+    "message": "格式"
+  },
+  "original": {
+    "message": "原始檔"
+  },
+  "download": {
+    "message": "下載"
+  },
+  "record": {
+    "message": "錄製"
+  },
+  "cancel": {
+    "message": "取消"
+  },
+  "stopSave": {
+    "message": "停止並儲存"
+  },
+  "show": {
+    "message": "在資料夾中顯示"
+  },
+  "retry": {
+    "message": "重試"
+  },
+  "starting": {
+    "message": "正在開始…"
+  },
+  "recording": {
+    "message": "錄製中"
+  },
+  "converting": {
+    "message": "正在製作檔案 $1"
+  },
+  "saving": {
+    "message": "正在儲存…"
+  },
+  "done": {
+    "message": "已儲存"
+  },
+  "canceled": {
+    "message": "已取消"
+  },
+  "noteSkipped": {
+    "message": "已略過插播片段"
+  },
+  "errInterrupted": {
+    "message": "下載中斷,請重試。"
+  },
+  "errEmpty": {
+    "message": "串流中沒有影片資料。"
+  },
+  "errNoAudio": {
+    "message": "這部影片沒有可儲存的聲音。"
+  },
+  "errCodec": {
+    "message": "Chrome 無法將此影片轉成該格式,請改用 MKV 或 MP4。"
+  },
+  "errRefused": {
+    "message": "網站拒絕了要求。請重新整理頁面、播放影片後再試。"
+  },
+  "errSpace": {
+    "message": "磁碟空間不足。"
+  },
+  "errNetwork": {
+    "message": "連線發生問題,請重試。"
+  },
+  "errOther": {
+    "message": "發生錯誤:$1"
+  }
+}

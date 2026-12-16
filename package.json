@@ -1,0 +1,16 @@
+{
+  "name": "vidget",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "vendor": "node scripts/vendor.mjs",
+    "test": "node --test test/unit.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e.test.mjs"
+  },
+  "devDependencies": {
+    "@mediabunny/mp3-encoder": "^1.66.8",
+    "mediabunny": "^1.66.8",
+    "puppeteer": "^26.2.0"
+  }
+}
