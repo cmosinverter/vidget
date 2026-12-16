@@ -83,3 +83,17 @@ export function qualityLabel({ height, width, fps, bandwidth, audioOnly }) {
   const size = audioOnly ? 'Audio' : short ? `${short}p${fps > 31 ? Math.round(fps) : ''}` : '';
   return [size, rate].filter(Boolean).join(' · ');
 }
+
+/**
+ * Identifies a video in the download history, as hashes so the history can't be read as a list
+ * of visited addresses. The second key survives access tokens that change on every visit.
+ */
+export async function historyKeys({ url, pageUrl }) {
+  const plain = bare(url);
+  const texts = [url];
+  if (EXT.test(plain) || /\.(m3u8|mpd)$/i.test(plain)) texts.push(`${plain} ${(pageUrl ?? '').split('#')[0]}`);
+  return Promise.all(texts.map(async (text) => {
+    const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+    return Array.from(new Uint8Array(hash, 0, 12), (b) => b.toString(16).padStart(2, '0')).join('');
+  }));
+}

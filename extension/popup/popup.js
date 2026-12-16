@@ -1,7 +1,7 @@
 const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
 const $ = (selector) => document.querySelector(selector);
 const DEFAULTS = { format: 'mp4', minSizeKb: 200, askWhere: false };
-const ACTIVE = new Set(['starting', 'downloading', 'recording', 'converting', 'saving']);
+const ACTIVE = new Set(['queued', 'starting', 'downloading', 'recording', 'converting', 'saving']);
 
 /** Builds an element. Page titles only ever arrive as text, never as HTML. */
 function el(tag, props = {}, ...children) {
@@ -43,6 +43,7 @@ for (const node of document.querySelectorAll('[data-i18n]')) node.textContent = 
 // ---------- found media ----------
 
 const choices = new Map(); // item id -> what the user picked, so a refresh keeps it
+const cards = new Map(); // item id -> { pick(), setState(), box } for cards that can be downloaded
 
 function audioOptions(item, variant) {
   const all = item.audios ?? [];
@@ -83,7 +84,31 @@ function renderItem(item) {
   if (picked.variant) quality.value = picked.variant;
   const audio = el('select', { name: 'audio', ariaLabel: t('audioTrack') });
   const format = el('select', { name: 'format', ariaLabel: t('format') });
-  const go = el('button', { className: 'go', type: 'button' }, item.live ? t('record') : t('download'));
+  const go = el('button', { className: 'go', type: 'button' });
+  const box = item.live ? null : el('input', { type: 'checkbox', className: 'pick', ariaLabel: t('select') });
+  if (box) {
+    box.checked = !!picked.selected;
+    box.onchange = () => { picked.selected = box.checked; renderBatch(); };
+    card.firstChild.prepend(box);
+  }
+  const handle = {
+    box,
+    state: 'new',
+    pick: () => ({ tabId, itemId: item.id, variant: quality.value || null, audio: audio.value || null, format: format.value }),
+    setState(state) {
+      handle.state = state;
+      go.dataset.state = state;
+      go.disabled = state === 'active';
+      go.textContent = state === 'active' ? t(item.live ? 'recordingNow' : 'downloadingNow')
+        : state === 'done' ? `✓ ${t('downloaded')}` : t(item.live ? 'record' : 'download');
+      go.title = state === 'done' ? t('downloadAgain') : '';
+      if (box) {
+        box.disabled = state === 'active';
+        if (box.disabled) box.checked = picked.selected = false;
+      }
+    },
+  };
+  cards.set(item.id, handle);
 
   const formats = direct ? [['original', t('original')]] : [];
   const addFormats = (audioOnly) => {
@@ -109,28 +134,67 @@ function renderItem(item) {
   audio.onchange = () => { picked.audio = audio.value; };
   format.onchange = () => { picked.format = format.value; };
   go.onclick = async () => {
-    go.disabled = true;
+    const before = handle.state;
+    handle.setState('active');
     try {
-      await send('start', {
-        tabId, itemId: item.id, variant: quality.value || null, audio: audio.value || null, format: format.value,
-      });
-      $('#jobs').scrollIntoView({ block: 'nearest' });
+      await send('start', { picks: [handle.pick()] });
     } catch (e) {
+      handle.setState(before);
       meta.textContent = e.message;
     }
-    setTimeout(() => { go.disabled = false; }, 800);
   };
   card.append(el('div', { className: 'choices' }, quality, audio, format, go));
   return card;
 }
 
+let shown = '';
+
 function renderItems(items) {
-  const focused = document.activeElement?.name;
-  if (focused && $('#found').contains(document.activeElement)) return; // don't close an open menu
-  $('#found').replaceChildren(...(items.length ? items.map(renderItem) : [
-    el('div', { className: 'empty' }, el('strong', {}, t('emptyTitle')), t('emptyHint')),
-  ]));
+  const menuOpen = document.activeElement?.tagName === 'SELECT' && $('#found').contains(document.activeElement);
+  const signature = JSON.stringify([items.map(({ state, ...i }) => i), thumbs, settings.format]);
+  if (signature !== shown && !menuOpen) { // rebuilding would close an open menu
+    shown = signature;
+    cards.clear();
+    $('#found').replaceChildren(...(items.length ? items.map(renderItem) : [
+      el('div', { className: 'empty' }, el('strong', {}, t('emptyTitle')), t('emptyHint')),
+    ]));
+  }
+  for (const item of items) cards.get(item.id)?.setState(item.state);
+  renderBatch();
 }
+$('#found').addEventListener('focusout', () => setTimeout(() => loadItems(), 0));
+
+// ---------- several at once ----------
+
+const selectable = () => [...cards.values()].filter((c) => c.box);
+const isNew = (c) => c.state === 'new';
+
+function renderBatch() {
+  const all = selectable();
+  const selected = all.filter((c) => c.box.checked);
+  const fresh = all.filter(isNew);
+  $('#batch').hidden = all.length < 2;
+  $('#go-all').disabled = !selected.length;
+  $('#go-all').textContent = t('downloadCount', selected.length);
+  $('#pick-all').disabled = !fresh.length;
+  $('#pick-all').checked = fresh.length > 0 && fresh.every((c) => c.box.checked);
+}
+
+$('#pick-all').onchange = (e) => {
+  const { checked } = e.target; // renderBatch() updates the box itself while this loop runs
+  for (const c of selectable().filter(isNew)) {
+    c.box.checked = checked;
+    c.box.onchange();
+  }
+};
+$('#go-all').onclick = async () => {
+  const selected = selectable().filter((c) => c.box.checked);
+  const picks = selected.map((c) => c.pick());
+  for (const c of selected) c.setState('active');
+  renderBatch();
+  await send('start', { picks }).catch(console.error);
+  await loadItems();
+};
 
 async function loadItems(scan = false) {
   const r = await send('list', { tabId, scan });
@@ -215,9 +279,14 @@ $('#settings-toggle').onclick = (e) => {
   e.currentTarget.setAttribute('aria-expanded', String(!form.hidden));
 };
 $('#clear').onclick = () => send('clear');
+$('#forget').onclick = () => send('forget').then(() => loadItems());
 
 chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === 'session' && changes.jobs) renderJobs(changes.jobs.newValue);
+  if (area === 'session' && changes.jobs) {
+    renderJobs(changes.jobs.newValue);
+    const statuses = (list) => (list ?? []).map((j) => j.id + ACTIVE.has(j.status)).join();
+    if (statuses(changes.jobs.newValue) !== statuses(changes.jobs.oldValue)) loadItems();
+  }
   if ((area === 'session' && changes[`tab:${tabId}`]) || (area === 'local' && changes.settings)) loadItems();
 });
 

@@ -59,6 +59,36 @@
   "record": {
     "message": "錄製"
   },
+  "downloaded": {
+    "message": "已下載"
+  },
+  "downloadAgain": {
+    "message": "再次下載"
+  },
+  "downloadingNow": {
+    "message": "下載中…"
+  },
+  "recordingNow": {
+    "message": "錄製中…"
+  },
+  "select": {
+    "message": "選取"
+  },
+  "selectNew": {
+    "message": "全選未下載"
+  },
+  "downloadCount": {
+    "message": "下載 $1 部"
+  },
+  "historyNote": {
+    "message": "「已下載」標示"
+  },
+  "forget": {
+    "message": "清除標示"
+  },
+  "queued": {
+    "message": "排隊中…"
+  },
   "cancel": {
     "message": "取消"
   },

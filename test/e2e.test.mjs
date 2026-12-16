@@ -60,7 +60,7 @@ const refused = [];
 function serve(req, res) {
   const url = new URL(req.url, 'http://x');
   if (url.pathname === '/page') {
-    res.setHeader('content-type', 'text/html');
+    res.setHeader('content-type', 'text/html; charset=utf-8');
     const get = (url.searchParams.get('get') ?? '').split(',').filter(Boolean);
     const video = url.searchParams.get('video');
     return res.end(`<title>${url.searchParams.get('title') ?? 'Test clip'}</title>${video ? `<video src="${video}" muted autoplay></video>` : ''}
@@ -165,10 +165,10 @@ async function finish(since) {
 async function save(query, { format, quality } = {}) {
   const ui = await open(query);
   const before_ = (await job())?.id;
-  await ui.popup.waitForSelector('.go');
+  await ui.popup.waitForSelector('.item .go');
   if (quality) await ui.popup.select('select[name=quality]', await ui.popup.$eval('select[name=quality]', (s, q) => [...s.options].find((o) => o.text.startsWith(q)).value, quality));
   if (format) await ui.popup.select('.choices select[name=format]', format);
-  await ui.popup.click('.go');
+  await ui.popup.click('.item .go');
   const r = await finish(before_);
   await ui.close();
   return r;
@@ -188,6 +188,21 @@ test('direct file behind a Referer check falls back to our own fetch', async () 
   assert.ok(refused.length, 'the plain download should have been refused first');
 });
 
+test('asking where to save keeps the title without passing a filename', async () => {
+  const set = (askWhere) => worker.evaluate((v) => chrome.storage.local.set({ settings: { minSizeKb: 1, askWhere: v } }), askWhere);
+  await set(true);
+  try {
+    for (const query of ['video=/film.mp4', 'get=/ts/hi.m3u8']) {
+      const r = await save(`${query}&title=${encodeURIComponent('影片 100% #1')}`);
+      assert.equal(r.codecs, 'aac+h264');
+      near(r.duration, 6);
+      assert.match(r.name, /^影片 100% #1.*\.mp4$/);
+    }
+  } finally {
+    await set(false);
+  }
+});
+
 test('direct file to MP3', async () => {
   const r = await save('video=/film.mp4', { format: 'mp3' });
   assert.equal(r.codecs, 'mp3');
@@ -202,7 +217,7 @@ test('VP8 WebM to MP4 re-encodes', async () => {
 
 test('HLS master: one entry, best quality by default', async () => {
   const ui = await open('get=/ts/master.m3u8,/ts/hi.m3u8,/ts/s0.ts');
-  await ui.popup.waitForSelector('.go');
+  await ui.popup.waitForSelector('.item .go');
   assert.equal((await ui.popup.$$('.item')).length, 1);
   await ui.close();
   const r = await save('get=/ts/master.m3u8');
@@ -253,19 +268,21 @@ test('DASH', async () => {
 test('DRM stream is shown but not offered', async () => {
   const ui = await open('get=/drm/index.m3u8');
   await ui.popup.waitForFunction(() => /DRM/.test(document.querySelector('.item')?.textContent));
-  assert.equal(await ui.popup.$('.go'), null);
+  assert.equal(await ui.popup.$('.item .go'), null);
   await ui.close();
 });
 
 test('live stream: record, stop, keep the result', async () => {
+  rmSync(path.join(fx, 'live'), { recursive: true, force: true }); // segments from an earlier run would mix in
+  mkdirSync(path.join(fx, 'live'));
   live = spawn('ffmpeg', ['-v', 'error', '-y', '-re', ...source(120), ...H264, '-g', '25', '-f', 'hls', '-hls_time', '1',
     '-hls_list_size', '5', 'live/index.m3u8'], { cwd: fx, stdio: 'ignore' });
   await wait('live stream', () => existsSync(path.join(fx, 'live/index.m3u8')));
   const ui = await open('get=/live/index.m3u8');
   const previous = (await job())?.id;
-  await ui.popup.waitForSelector('.go');
-  assert.equal(await ui.popup.$eval('.go', (b) => b.textContent), 'Record');
-  await ui.popup.click('.go');
+  await ui.popup.waitForSelector('.item .go');
+  assert.equal(await ui.popup.$eval('.item .go', (b) => b.textContent), 'Record');
+  await ui.popup.click('.item .go');
   await wait('5 s recorded', async () => { const j = await job(); return j?.id !== previous && j.recorded >= 5; });
   await ui.popup.evaluate(() => [...document.querySelectorAll('li button')].find((b) => b.textContent === 'Stop and save').click());
   const r = await finish(previous);
@@ -277,9 +294,9 @@ test('live stream: record, stop, keep the result', async () => {
 
 test('cancel stops the job and frees the worker page', async () => {
   const ui = await open('video=/film.webm');
-  await ui.popup.waitForSelector('.go');
+  await ui.popup.waitForSelector('.item .go');
   await ui.popup.select('.choices select[name=format]', 'mp4');
-  await ui.popup.click('.go');
+  await ui.popup.click('.item .go');
   await ui.popup.waitForFunction(() => document.querySelector('#job-list li')?.dataset.status !== 'done');
   await ui.popup.evaluate(() => [...document.querySelectorAll('li button')].find((b) => b.textContent === 'Cancel')?.click());
   await wait('cancel', async () => (await job()).status === 'canceled');
@@ -295,9 +312,47 @@ test('page without video shows the hint', async () => {
   await ui.close();
 });
 
+test('several at once: select new ones, queue, then shown as downloaded', async () => {
+  const query = 'get=/ts/hi.m3u8,/ts/lo.m3u8,/enc/index.m3u8,/split/master.m3u8,/dash/manifest.mpd&title=Batch';
+  const ui = await open(query);
+  await ui.popup.evaluate(() => document.querySelector('#clear').click());
+  await ui.popup.evaluate(() => document.querySelector('#forget').click()); // marks left by earlier tests
+  await ui.popup.waitForFunction(() => document.querySelectorAll('.item .go[data-state=new]').length === 5);
+  // One on its own first: it must not be picked again by "select all not downloaded".
+  await ui.popup.click('.item:last-child .go');
+  const states = () => ui.popup.$$eval('.item .go', (b) => b.map((x) => x.dataset.state).join());
+  await wait('first marked', async () => await states() === 'new,new,new,new,done');
+  await ui.popup.click('#pick-all');
+  assert.match(await ui.popup.$eval('#go-all', (b) => b.textContent), /4/);
+  mkdirSync(path.join(here, '../dist'), { recursive: true });
+  await ui.popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);
+  await ui.popup.screenshot({ path: path.join(here, '../dist/batch.png') });
+  await ui.popup.click('#go-all');
+  let most = 0;
+  await wait('all marked', async () => {
+    const all = await worker.evaluate(async () => (await chrome.storage.session.get('jobs')).jobs);
+    most = Math.max(most, all.filter((j) => !['queued', 'done'].includes(j.status)).length);
+    return await states() === 'done,done,done,done,done';
+  }).catch(async (e) => {
+    const jobs = await worker.evaluate(async () => (await chrome.storage.session.get('jobs')).jobs);
+    throw new Error(`${e.message}: ${await states()} ${JSON.stringify(jobs.map((j) => [j.status, j.error, j.source.url, j.downloadId]))}`);
+  });
+  assert.ok(most <= 3, `${most} ran at once`);
+  const all = await worker.evaluate(async () => (await chrome.storage.session.get('jobs')).jobs);
+  assert.deepEqual(all.map((j) => j.status), Array(5).fill('done'));
+  await ui.close();
+
+  const again = await open(query);
+  await again.popup.waitForFunction(() => document.querySelectorAll('.item .go[data-state=done]').length === 5);
+  assert.doesNotMatch(await worker.evaluate(async () => JSON.stringify((await chrome.storage.local.get('history')).history)), /http|m3u8/);
+  await again.popup.evaluate(() => document.querySelector('#forget').click());
+  await again.popup.waitForFunction(() => document.querySelectorAll('.item .go[data-state=new]').length === 5);
+  await again.close();
+});
+
 test('popup screenshot', async () => {
   const ui = await open('get=/ts/master.m3u8,/split/master.m3u8&video=/film.mp4&title=Harbour%20at%20dawn');
-  await ui.popup.waitForFunction(() => document.querySelectorAll('.go').length === 3);
+  await ui.popup.waitForFunction(() => document.querySelectorAll('.item .go').length === 3);
   mkdirSync(path.join(here, '../dist'), { recursive: true });
   await ui.popup.evaluate(() => document.querySelector('#clear').click());
   await ui.popup.emulateMediaFeatures([{ name: 'prefers-color-scheme', value: 'light' }]);

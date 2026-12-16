@@ -59,6 +59,36 @@
   "record": {
     "message": "Record"
   },
+  "downloaded": {
+    "message": "Downloaded"
+  },
+  "downloadAgain": {
+    "message": "Download again"
+  },
+  "downloadingNow": {
+    "message": "Downloading…"
+  },
+  "recordingNow": {
+    "message": "Recording…"
+  },
+  "select": {
+    "message": "Select"
+  },
+  "selectNew": {
+    "message": "Select all not downloaded"
+  },
+  "downloadCount": {
+    "message": "Download $1"
+  },
+  "historyNote": {
+    "message": "“Downloaded” marks"
+  },
+  "forget": {
+    "message": "Clear marks"
+  },
+  "queued": {
+    "message": "Waiting…"
+  },
   "cancel": {
     "message": "Cancel"
   },

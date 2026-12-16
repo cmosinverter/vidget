@@ -23,9 +23,16 @@
       <input name="minSizeKb" type="number" min="0" max="100000" step="50">
     </label>
     <label><span data-i18n="askWhere"></span><input name="askWhere" type="checkbox"></label>
+    <div class="forget"><span data-i18n="historyNote"></span>
+      <button id="forget" class="quiet" type="button" data-i18n="forget"></button>
+    </div>
   </form>
 
   <main>
+    <div id="batch" hidden>
+      <label><input id="pick-all" type="checkbox"><span data-i18n="selectNew"></span></label>
+      <button id="go-all" class="go" type="button" disabled></button>
+    </div>
     <section id="found" aria-live="polite"></section>
     <section id="jobs" hidden>
       <div class="section-head">

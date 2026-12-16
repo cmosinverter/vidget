@@ -3,6 +3,8 @@ import { parseHls } from './lib/hls.js';
 import { parseDash } from './lib/dash.js';
 import { Downloader } from './lib/downloader.js';
 import { convert } from './lib/convert.js';
+import { createNamedFile, removeNamedFiles } from './lib/named-file.js';
+import { safeFilename } from './lib/media.js';
 
 const jobs = new Map(); // id -> { abort, stop, dir, blobUrl }
 
@@ -16,6 +18,7 @@ async function toBackground(msg) {
 const root = (async () => {
   const fs = await navigator.storage.getDirectory();
   await fs.removeEntry('jobs', { recursive: true }).catch(() => {});
+  await removeNamedFiles().catch(() => {});
   return fs.getDirectoryHandle('jobs', { create: true });
 })();
 
@@ -25,6 +28,7 @@ async function cleanUp(id) {
   jobs.delete(id);
   if (state.blobUrl) URL.revokeObjectURL(state.blobUrl);
   await (await root).removeEntry(id, { recursive: true }).catch(() => {});
+  await removeNamedFiles(id).catch(() => {});
 }
 
 async function getManifest(url, signal) {
@@ -115,8 +119,18 @@ async function run(job) {
       });
     }
     abort.signal.throwIfAborted();
-    state.blobUrl = URL.createObjectURL(result.file);
-    await toBackground({ type: 'finished', id, blobUrl: state.blobUrl, ext: result.ext, note: result.note ?? null });
+    let url = null;
+    if (job.askWhere) {
+      report({ status: 'saving' }, true);
+      url = await createNamedFile(id, safeFilename(job.title, result.ext), result.file).catch((e) => {
+        console.warn('Named file unavailable, the dialog will open in Downloads', e);
+        return null;
+      });
+      abort.signal.throwIfAborted();
+    }
+    const named = !!url;
+    if (!named) url = state.blobUrl = URL.createObjectURL(result.file);
+    await toBackground({ type: 'finished', id, url, named, ext: result.ext, note: result.note ?? null });
   } catch (e) {
     const reason = abort.signal.aborted && abort.signal.reason instanceof Error ? abort.signal.reason : e;
     console.error('Job failed', reason);
