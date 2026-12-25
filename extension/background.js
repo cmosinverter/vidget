@@ -6,7 +6,7 @@ const MAX_ITEMS = 80;
 const MAX_RUNNING = 3;
 const MAX_HISTORY = 5000;
 const ACTIVE = new Set(['queued', 'starting', 'downloading', 'recording', 'converting', 'saving']);
-const DEFAULTS = { format: 'mp4', minSizeKb: 200, askWhere: false };
+const DEFAULTS = { format: 'mp4', minSizeKb: 200, askWhere: false, folder: null };
 
 // ---------- state (mirrored to session storage, since the worker can be stopped any time) ----------
 
@@ -247,7 +247,7 @@ function patchJob(id, patch) {
 
 /** Starts queued jobs, oldest first. A live recording can run for hours, so it takes no slot. */
 function pump() {
-  const running = () => jobs.filter((j) => ACTIVE.has(j.status) && j.status !== 'queued' && !j.live).length;
+  const running = () => jobs.filter((j) => ACTIVE.has(j.status) && j.status !== 'queued' && !j.live && !j.waitingAccess).length;
   for (const job of jobs.filter((j) => j.status === 'queued').reverse()) {
     if (!job.live && running() >= MAX_RUNNING) continue;
     job.status = 'starting';
@@ -291,9 +291,11 @@ async function startJob({ tabId, itemId, variant, audio, format }) {
 
 async function runJob(job) {
   try {
-    job.askWhere = settings.askWhere;
+    // A chosen folder is written by the offscreen page, so even original files go through it.
+    job.folder = !!settings.folder;
+    job.askWhere = settings.askWhere && !job.folder;
     // Asking where to save needs the named-file route below, see saveFinished.
-    if (job.format === 'original' && !job.viaFetch && !job.askWhere) {
+    if (job.format === 'original' && !job.viaFetch && !job.askWhere && !job.folder) {
       job.native = true;
       job.downloadId = await chrome.downloads.download({
         url: job.source.url, filename: safeFilename(job.title, job.source.ext), saveAs: false,
@@ -359,6 +361,16 @@ async function saveFinished({ id, url, named, ext, note }) {
   }
 }
 
+// Access to the chosen folder can lapse when Chrome restarts, and asking again needs a click.
+let grantTab = null;
+async function askForFolderAccess() {
+  if (grantTab != null && await chrome.tabs.get(grantTab).then(() => true, () => false)) {
+    await chrome.tabs.update(grantTab, { active: true }).catch(() => {});
+    return;
+  }
+  grantTab = (await chrome.tabs.create({ url: 'folder.html?grant' })).id;
+}
+
 async function release(id) {
   if (await chrome.offscreen.hasDocument()) await toOffscreen({ type: 'release', id }).catch(() => {});
   await closeOffscreenIfIdle();
@@ -420,7 +432,9 @@ const handlers = {
   },
   stop: ({ id }) => toOffscreen({ type: 'stop', id }),
   async retry({ id }) {
-    patchJob(id, { status: 'queued', progress: 0, bytes: 0, error: null, downloadId: null, note: null });
+    patchJob(id, {
+      status: 'queued', progress: 0, bytes: 0, error: null, downloadId: null, note: null, savedAs: null, waitingAccess: false,
+    });
     pump();
   },
   show: ({ id }) => {
@@ -430,6 +444,14 @@ const handlers = {
   async clear() {
     jobs = jobs.filter((j) => ACTIVE.has(j.status));
     await saveJobs();
+  },
+  askAccess: () => askForFolderAccess(),
+  // From the folder page, once the folder can be written to
+  async folderReady() {
+    grantTab = null;
+    const waiting = jobs.filter((j) => j.waitingAccess && ACTIVE.has(j.status));
+    for (const j of waiting) patchJob(j.id, { waitingAccess: false });
+    if (waiting.length && await chrome.offscreen.hasDocument()) await toOffscreen({ type: 'retrySaves' });
   },
   // From the save page
   async saver({ id, downloadId, error }) {
@@ -454,6 +476,21 @@ const handlers = {
     if (job && ACTIVE.has(job.status)) patchJob(id, patch);
   },
   finished: saveFinished,
+  async needsAccess({ id }) {
+    const job = jobs.find((j) => j.id === id);
+    if (!job || !ACTIVE.has(job.status)) return;
+    patchJob(id, { status: 'saving', waitingAccess: true });
+    pump(); // a file waiting for access takes no slot
+    await askForFolderAccess();
+  },
+  async savedToFolder({ id, name, folder, bytes, note }) {
+    const job = jobs.find((j) => j.id === id);
+    if (job && ACTIVE.has(job.status)) {
+      await remember(job);
+      patchJob(id, { status: 'done', progress: 1, bytes, note, savedAs: name, savedIn: folder, waitingAccess: false });
+    }
+    await release(id);
+  },
   async failed({ id, error }) {
     const job = jobs.find((j) => j.id === id);
     if (job && ACTIVE.has(job.status)) patchJob(id, { status: 'error', error });

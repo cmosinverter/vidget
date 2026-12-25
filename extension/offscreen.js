@@ -5,8 +5,9 @@ import { Downloader } from './lib/downloader.js';
 import { convert } from './lib/convert.js';
 import { createNamedFile, removeNamedFiles } from './lib/named-file.js';
 import { safeFilename } from './lib/media.js';
+import { getFolder, writeToFolder } from './lib/folder.js';
 
-const jobs = new Map(); // id -> { abort, stop, dir, blobUrl }
+const jobs = new Map(); // id -> { abort, stop, dir, blobUrl, pending }
 
 async function toBackground(msg) {
   const r = await chrome.runtime.sendMessage({ target: 'background', ...msg });
@@ -119,6 +120,12 @@ async function run(job) {
       });
     }
     abort.signal.throwIfAborted();
+    if (job.folder) {
+      report({ status: 'saving' }, true);
+      state.pending = { file: result.file, name: safeFilename(job.title, result.ext), ext: result.ext, note: result.note ?? null };
+      await saveToFolder(id);
+      return;
+    }
     let url = null;
     if (job.askWhere) {
       report({ status: 'saving' }, true);
@@ -139,9 +146,48 @@ async function run(job) {
   }
 }
 
+/** Writes a finished file into the chosen folder, or asks the background worker to get access first. */
+async function saveToFolder(id) {
+  const state = jobs.get(id);
+  if (!state?.pending || state.writing) return;
+  const { file, name, ext, note } = state.pending;
+  state.writing = true;
+  try {
+    const dir = await getFolder();
+    if (!dir) { // the folder was taken out of Settings meanwhile: save the usual way
+      state.pending = null;
+      const url = state.blobUrl = URL.createObjectURL(file);
+      await toBackground({ type: 'finished', id, url, named: false, ext, note });
+      return;
+    }
+    const saved = await writeToFolder(dir, name, file).catch((e) => {
+      if (e.name === 'NotAllowedError') return null;
+      throw e;
+    });
+    state.abort.signal.throwIfAborted();
+    if (saved == null) {
+      await toBackground({ type: 'needsAccess', id });
+      return;
+    }
+    state.pending = null;
+    await toBackground({ type: 'savedToFolder', id, name: saved, folder: dir.name, bytes: file.size, note });
+  } finally {
+    state.writing = false;
+  }
+}
+
+async function retrySaves() {
+  await Promise.all([...jobs.keys()].map((id) => saveToFolder(id).catch(async (e) => {
+    console.error('Saving to the folder failed', e);
+    await cleanUp(id);
+    await toBackground({ type: 'failed', id, error: e?.message || String(e) }).catch(() => {});
+  })));
+}
+
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg.target !== 'offscreen') return false;
   if (msg.type === 'run') run(msg.job);
+  if (msg.type === 'retrySaves') retrySaves();
   if (msg.type === 'stop') jobs.get(msg.id)?.stop.abort();
   if (msg.type === 'cancel') {
     jobs.get(msg.id)?.abort.abort();

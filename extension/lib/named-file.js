@@ -22,11 +22,13 @@ export async function createNamedFile(id, name, blob) {
   return entry.toURL();
 }
 
-/** Removes one job's file, or all of them. */
+const JOB_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** Removes one job's file, or all of them. This root is shared with navigator.storage.getDirectory(). */
 export async function removeNamedFiles(id) {
   const root = await openRoot();
-  const dirs = id ? [await getDirectory(root, id, {})] : await new Promise((resolve, reject) => {
+  const dirs = id ? [await getDirectory(root, id, {})] : (await new Promise((resolve, reject) => {
     root.createReader().readEntries(resolve, reject);
-  });
+  })).filter((d) => d.isDirectory && JOB_ID.test(d.name));
   await Promise.all(dirs.map((d) => new Promise((resolve, reject) => { d.removeRecursively(resolve, reject); })));
 }

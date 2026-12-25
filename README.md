@@ -14,6 +14,7 @@ A Chrome extension that finds the videos playing on a page and saves them.
 - Saves as MP4, MKV, WebM, MP3 or M4A. Video is copied without quality loss when the format allows it, otherwise re-encoded with Chrome's own codecs.
 - Downloads several videos at once: tick them, or use "Select all not downloaded". Three run at a time, the rest wait.
 - Marks videos you already downloaded. Only hashes of the addresses are stored, on your computer; clear them in Settings.
+- Can save straight into a folder you choose once in Settings, with no save dialog. After Chrome restarts it may ask once to allow that folder again.
 - Can ask where to save each file (Settings), starting in the folder you used last.
 - Everything runs inside the browser. Nothing is sent to any other server.
 

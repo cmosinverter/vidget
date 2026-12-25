@@ -203,6 +203,50 @@ test('asking where to save keeps the title without passing a filename', async ()
   }
 });
 
+test('a chosen folder is written to directly, without a download', async () => {
+  // The picker needs a person, so a folder in the extension's private storage stands in for it.
+  const ui = await open('video=/film.mp4&title=Folder%20film');
+  const choose = (on) => ui.popup.evaluate(async (yes) => {
+    const { setFolder, clearFolder } = await import('../lib/folder.js');
+    const root = await navigator.storage.getDirectory();
+    if (yes) await setFolder(await root.getDirectoryHandle('picked', { create: true }));
+    else { await clearFolder(); await root.removeEntry('picked', { recursive: true }).catch(() => {}); }
+    await chrome.storage.local.set({ settings: { minSizeKb: 1, folder: yes ? 'picked' : null } });
+  }, on);
+  await choose(true);
+  try {
+    assert.equal(await ui.popup.$eval('#folder-name', (e) => e.textContent), 'picked');
+    for (const [n, query] of ['video=/film.mp4', 'get=/ts/hi.m3u8', 'video=/film.mp4'].entries()) {
+      const page = await open(`${query}&title=Folder%20film`);
+      const since = (await job())?.id;
+      await page.popup.waitForSelector('.item .go');
+      await page.popup.click('.item .go');
+      const j = await wait('saved', async () => {
+        const x = await job();
+        return x && x.id !== since && ['done', 'error', 'canceled'].includes(x.status) && x;
+      });
+      assert.equal(j.status, 'done', `job ended as ${j.status}: ${j.error}`);
+      assert.equal(j.downloadId ?? null, null, 'should not go through Chrome downloads');
+      assert.equal(j.savedAs, n ? `Folder film (${n}).mp4` : 'Folder film.mp4');
+      await page.close();
+    }
+    const files = await ui.popup.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('picked');
+      const out = {};
+      for await (const [name, h] of dir.entries()) {
+        const f = await h.getFile();
+        out[name] = { size: f.size, box: new TextDecoder().decode(await f.slice(4, 8).arrayBuffer()) };
+      }
+      return out;
+    });
+    assert.deepEqual(Object.keys(files).sort(), ['Folder film (1).mp4', 'Folder film (2).mp4', 'Folder film.mp4']);
+    for (const f of Object.values(files)) { assert.ok(f.size > 10_000); assert.equal(f.box, 'ftyp'); }
+  } finally {
+    await choose(false);
+    await ui.close();
+  }
+});
+
 test('direct file to MP3', async () => {
   const r = await save('video=/film.mp4', { format: 'mp3' });
   assert.equal(r.codecs, 'mp3');

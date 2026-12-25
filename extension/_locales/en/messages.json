@@ -17,6 +17,42 @@
   "askWhere": {
     "message": "Ask where to save each file"
   },
+  "saveTo": {
+    "message": "Save to"
+  },
+  "chromeFolder": {
+    "message": "Chrome’s download folder"
+  },
+  "folderChoose": {
+    "message": "Choose folder…"
+  },
+  "folderClear": {
+    "message": "Reset"
+  },
+  "folderChooseTitle": {
+    "message": "Choose where Vidget saves"
+  },
+  "folderChooseText": {
+    "message": "Videos will be saved straight into this folder, without asking each time."
+  },
+  "folderAllowTitle": {
+    "message": "Allow saving to your folder"
+  },
+  "folderAllowText": {
+    "message": "Chrome needs your OK again to save into “$1”. Finished videos are waiting."
+  },
+  "folderAllow": {
+    "message": "Allow"
+  },
+  "folderChooseOther": {
+    "message": "Choose another folder"
+  },
+  "waitingAccess": {
+    "message": "Waiting for access to the folder"
+  },
+  "savedIn": {
+    "message": "in $1"
+  },
   "downloads": {
     "message": "Downloads"
   },

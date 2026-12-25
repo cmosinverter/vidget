@@ -1,6 +1,8 @@
 const t = (key, ...subs) => chrome.i18n.getMessage(key, subs.map(String)) || key;
 const $ = (selector) => document.querySelector(selector);
-const DEFAULTS = { format: 'mp4', minSizeKb: 200, askWhere: false };
+import { clearFolder } from '../lib/folder.js';
+
+const DEFAULTS = { format: 'mp4', minSizeKb: 200, askWhere: false, folder: null };
 const ACTIVE = new Set(['queued', 'starting', 'downloading', 'recording', 'converting', 'saving']);
 
 /** Builds an element. Page titles only ever arrive as text, never as HTML. */
@@ -221,7 +223,10 @@ function jobText(j) {
     case 'downloading': return [percent, size(j.bytes), j.speed ? `${size(j.speed)}/s` : ''].filter(Boolean).join(' · ');
     case 'recording': return [t('recording'), clock(j.recorded), size(j.bytes)].filter(Boolean).join(' · ');
     case 'converting': return t('converting', percent);
-    case 'done': return [t('done'), size(j.bytes), j.note === 'skipped' ? t('noteSkipped') : ''].filter(Boolean).join(' · ');
+    case 'done': return [
+      t('done'), size(j.bytes), j.savedIn ? t('savedIn', j.savedIn) : '', j.note === 'skipped' ? t('noteSkipped') : '',
+    ].filter(Boolean).join(' · ');
+    case 'saving': return j.waitingAccess ? t('waitingAccess') : t('saving');
     case 'error': return errorText(j.error);
     default: return t(j.status);
   }
@@ -242,12 +247,15 @@ function renderJobs(jobs = []) {
       rows.set(job.id, row);
     }
     if ($('#job-list').children[i] !== row.li) $('#job-list').insertBefore(row.li, $('#job-list').children[i] ?? null);
-    if (row.li.dataset.status !== job.status) {
+    const buttons = job.status + (job.waitingAccess ? ':wait' : '');
+    if (row.buttons !== buttons) {
+      row.buttons = buttons;
       row.li.dataset.status = job.status;
       const button = (label, type) => el('button', { className: 'quiet', type: 'button', onclick: () => send(type, { id: job.id }).catch(console.error) }, t(label));
       row.head.replaceChildren(row.title, ...{
         recording: [button('stopSave', 'stop'), button('cancel', 'cancel')],
-        done: [button('show', 'show')],
+        done: job.downloadId != null ? [button('show', 'show')] : [],
+        ...(job.waitingAccess && { saving: [button('folderAllow', 'askAccess'), button('cancel', 'cancel')] }),
         error: [button('retry', 'retry')],
         canceled: [button('retry', 'retry')],
       }[job.status] ?? [button('cancel', 'cancel')]);
@@ -265,9 +273,24 @@ const form = $('#settings');
 form.format.value = settings.format;
 form.minSizeKb.value = settings.minSizeKb;
 form.askWhere.checked = settings.askWhere;
+function showFolder() {
+  $('#folder-name').textContent = settings.folder ?? t('chromeFolder');
+  $('#folder-name').title = settings.folder ?? '';
+  $('#folder-clear').hidden = !settings.folder;
+  form.askWhere.disabled = !!settings.folder; // a chosen folder never asks
+}
+showFolder();
+$('#folder-choose').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('folder.html') });
+$('#folder-clear').onclick = async () => {
+  await clearFolder();
+  settings = { ...settings, folder: null };
+  await chrome.storage.local.set({ settings });
+  showFolder();
+};
 form.onsubmit = (e) => e.preventDefault();
 form.onchange = async () => {
   settings = {
+    ...settings,
     format: form.format.value,
     minSizeKb: Math.max(0, Number(form.minSizeKb.value) || 0),
     askWhere: form.askWhere.checked,
@@ -286,6 +309,10 @@ chrome.storage.onChanged.addListener((changes, area) => {
     renderJobs(changes.jobs.newValue);
     const statuses = (list) => (list ?? []).map((j) => j.id + ACTIVE.has(j.status)).join();
     if (statuses(changes.jobs.newValue) !== statuses(changes.jobs.oldValue)) loadItems();
+  }
+  if (area === 'local' && changes.settings) {
+    settings = { ...DEFAULTS, ...changes.settings.newValue };
+    showFolder();
   }
   if ((area === 'session' && changes[`tab:${tabId}`]) || (area === 'local' && changes.settings)) loadItems();
 });
